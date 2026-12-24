@@ -45,6 +45,15 @@ jobs:
             xcrun simctl io "$device_udid" screenshot "demo_$i.png"
             sleep 0.6
           done
+          # 录一段自动演示视频，记录扑克牌翻页动画
+          xcrun simctl terminate "$device_udid" com.example.HelloWorldApp || true
+          xcrun simctl io "$device_udid" recordVideo --codec=h264 --force demo.mp4 &
+          VIDEO_PID=$!
+          sleep 1
+          SIMCTL_CHILD_AUTO_DEMO=1 xcrun simctl launch "$device_udid" com.example.HelloWorldApp
+          sleep 12
+          kill -INT "$VIDEO_PID" || true
+          wait "$VIDEO_PID" || true
           xcrun simctl shutdown "$device_udid" || true
 
       - name: 上传预览截图
@@ -54,3 +63,4 @@ jobs:
           path: |
             preview.png
             demo_*.png
+            demo.mp4

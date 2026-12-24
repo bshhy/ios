@@ -19,7 +19,7 @@ final class TicketViewModel: ObservableObject {
 
     private var demoTimer: Timer?
     private let maxRotation: Double = 30      // 拖拽时最大旋转角度
-    private let deckSpacing: CGFloat = 46     // 后面的牌每张向右错开的距离
+    private let deckSpacing: CGFloat = 36     // 后面的牌每张向右错开的距离
 
     init(tickets: [MovieTicket] = MovieTicket.samples) {
         self.tickets = tickets

@@ -9,12 +9,9 @@ struct ContentView: View {
     var body: some View {
         GeometryReader { proxy in
             let pageWidth = proxy.size.width
-            let cardWidth = min(pageWidth - 56, 360)
+            let cardWidth = min(pageWidth - 72, 350)
 
             ZStack {
-                Color(red: 0.96, green: 0.96, blue: 0.97)
-                    .ignoresSafeArea()
-
                 ForEach(0..<viewModel.tickets.count, id: \.self) { index in
                     let transform = viewModel.transform(for: index, pageWidth: pageWidth)
                     TicketCardView(ticket: viewModel.tickets[index], width: cardWidth)
@@ -31,6 +28,10 @@ struct ContentView: View {
                 }
             }
             .frame(width: pageWidth, height: proxy.size.height)
+            .background(
+                Color(red: 0.96, green: 0.96, blue: 0.97)
+                    .ignoresSafeArea()
+            )
             .contentShape(Rectangle())
             .gesture(
                 DragGesture(minimumDistance: 6)

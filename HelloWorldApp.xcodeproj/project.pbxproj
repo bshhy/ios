@@ -7,16 +7,22 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-			A00000000000000000000001 /* HelloWorldAppApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000011 /* HelloWorldAppApp.swift */; };
-			A00000000000000000000002 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000012 /* ContentView.swift */; };
-			A00000000000000000000003 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000013 /* Assets.xcassets */; };
+		A00000000000000000000001 /* HelloWorldAppApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000011 /* HelloWorldAppApp.swift */; };
+		B00000000000000000000001 /* MovieTicket.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00000000000000000000011 /* MovieTicket.swift */; };
+		B00000000000000000000002 /* TicketViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00000000000000000000012 /* TicketViewModel.swift */; };
+		B00000000000000000000003 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00000000000000000000013 /* ContentView.swift */; };
+		B00000000000000000000004 /* TicketCardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00000000000000000000014 /* TicketCardView.swift */; };
+		A00000000000000000000003 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000013 /* Assets.xcassets */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
 			A00000000000000000000010 /* HelloWorldApp.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = HelloWorldApp.app; sourceTree = BUILT_PRODUCTS_DIR; };
-			A00000000000000000000011 /* HelloWorldAppApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HelloWorldAppApp.swift; sourceTree = "<group>"; };
-			A00000000000000000000012 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
-			A00000000000000000000013 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		A00000000000000000000011 /* HelloWorldAppApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HelloWorldAppApp.swift; sourceTree = "<group>"; };
+		B00000000000000000000011 /* MovieTicket.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MovieTicket.swift; sourceTree = "<group>"; };
+		B00000000000000000000012 /* TicketViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TicketViewModel.swift; sourceTree = "<group>"; };
+		B00000000000000000000013 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
+		B00000000000000000000014 /* TicketCardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TicketCardView.swift; sourceTree = "<group>"; };
+		A00000000000000000000013 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -42,10 +48,37 @@
 				isa = PBXGroup;
 				children = (
 					A00000000000000000000011 /* HelloWorldAppApp.swift */,
-					A00000000000000000000012 /* ContentView.swift */,
+					B00000000000000000000031 /* Models */,
+					B00000000000000000000032 /* ViewModels */,
+					B00000000000000000000033 /* Views */,
 					A00000000000000000000013 /* Assets.xcassets */,
 				);
 				path = HelloWorldApp;
+				sourceTree = "<group>";
+			};
+			B00000000000000000000031 /* Models */ = {
+				isa = PBXGroup;
+				children = (
+					B00000000000000000000011 /* MovieTicket.swift */,
+				);
+				path = Models;
+				sourceTree = "<group>";
+			};
+			B00000000000000000000032 /* ViewModels */ = {
+				isa = PBXGroup;
+				children = (
+					B00000000000000000000012 /* TicketViewModel.swift */,
+				);
+				path = ViewModels;
+				sourceTree = "<group>";
+			};
+			B00000000000000000000033 /* Views */ = {
+				isa = PBXGroup;
+				children = (
+					B00000000000000000000013 /* ContentView.swift */,
+					B00000000000000000000014 /* TicketCardView.swift */,
+				);
+				path = Views;
 				sourceTree = "<group>";
 			};
 			A00000000000000000000032 /* Products */ = {
@@ -121,7 +154,10 @@
 				buildActionMask = 2147483647;
 				files = (
 					A00000000000000000000001 /* HelloWorldAppApp.swift in Sources */,
-					A00000000000000000000002 /* ContentView.swift in Sources */,
+					B00000000000000000000001 /* MovieTicket.swift in Sources */,
+					B00000000000000000000002 /* TicketViewModel.swift in Sources */,
+					B00000000000000000000003 /* ContentView.swift in Sources */,
+					B00000000000000000000004 /* TicketCardView.swift in Sources */,
 				);
 				runOnlyForDeploymentPostprocessing = 0;
 			};

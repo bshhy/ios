@@ -37,10 +37,20 @@ jobs:
           xcrun simctl launch "$device_udid" com.example.HelloWorldApp
           sleep 5
           xcrun simctl io "$device_udid" screenshot preview.png
+          # 自动演示模式：若应用支持（实验三电影票），会每隔几秒自动翻页，连续截图记录滑动过程
+          xcrun simctl terminate "$device_udid" com.example.HelloWorldApp || true
+          SIMCTL_CHILD_AUTO_DEMO=1 xcrun simctl launch "$device_udid" com.example.HelloWorldApp
+          sleep 2
+          for i in 1 2 3 4 5 6 7 8 9 10 11 12; do
+            xcrun simctl io "$device_udid" screenshot "demo_$i.png"
+            sleep 0.6
+          done
           xcrun simctl shutdown "$device_udid" || true
 
       - name: 上传预览截图
         uses: actions/upload-artifact@v5
         with:
           name: ios-preview
-          path: preview.png
+          path: |
+            preview.png
+            demo_*.png

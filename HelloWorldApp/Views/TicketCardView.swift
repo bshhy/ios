@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 单张电影票卡片（View 层）：票面形状、电影院与电影名、海报、两行信息、撕票虚线、条形码。
+/// 单张电影票卡片（View 层）：票面形状、电影院与电影名、海报、两行信息、撕票虚线、二维码。
 struct TicketCardView: View {
     let ticket: MovieTicket
     let width: CGFloat
@@ -54,14 +54,22 @@ struct TicketCardView: View {
                 .padding(.horizontal, 16)
                 .padding(.top, 14)
 
-            // 条形码（实验提供的静态图片）
-            Image("ticket_barcode")
-                .resizable()
-                .scaledToFit()
-                .frame(width: width - 44)
-                .frame(maxWidth: .infinity)
-                .padding(.top, 10)
-                .padding(.bottom, 16)
+            // 电影票二维码（实验提供的静态图片，内容为该票的影院/影片/座位/时间/票号）
+            VStack(spacing: 6) {
+                Image(ticket.qrName)
+                    .interpolation(.none)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: width * 0.29, height: width * 0.29)
+                Text(ticket.code)
+                    .font(.system(size: 10, design: .monospaced))
+                    .foregroundStyle(Color.black.opacity(0.8))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.top, 10)
+            .padding(.bottom, 14)
         }
         .frame(width: width)
         .background(

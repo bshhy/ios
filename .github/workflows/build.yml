@@ -45,6 +45,11 @@ jobs:
             xcrun simctl io "$device_udid" screenshot "demo_$i.png"
             sleep 0.6
           done
+          # 重启 App（不再带 AUTO_DEMO）验证任务数据已保存：持久化截图
+          xcrun simctl terminate "$device_udid" com.example.HelloWorldApp || true
+          xcrun simctl launch "$device_udid" com.example.HelloWorldApp
+          sleep 4
+          xcrun simctl io "$device_udid" screenshot persisted.png
           xcrun simctl shutdown "$device_udid" || true
 
       - name: 上传预览截图
@@ -54,3 +59,4 @@ jobs:
           path: |
             preview.png
             demo_*.png
+            persisted.png

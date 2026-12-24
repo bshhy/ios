@@ -178,8 +178,8 @@ final class TaskViewModel: ObservableObject {
 
     /// 仅在 CI 截图时通过环境变量 AUTO_DEMO=1 开启，正常使用不受影响。
     /// 每 15 秒切换一个状态并循环（模拟器截图较慢，每个状态都要停留足够久）：
-    /// 0 主界面 → 1 空添加页 → 2 填好的添加页 → 3 创建后列表 → 4 切到明天(空列表)
-    /// → 5 点任务进入编辑页 → 6 修改后的编辑页 → 7 保存后的列表 → 回到 0。
+    /// 0 主界面 → 1 空添加页 → 2 填好的添加页 → 3 创建后列表 → 4 周条滑到上一周
+    /// → 5 滑回本周并进入编辑页 → 6 修改后的编辑页 → 7 保存后的列表（此后不再改动数据，供重启验证持久化）。
     func startAutoDemoIfNeeded() {
         guard ProcessInfo.processInfo.environment["AUTO_DEMO"] == "1", !isDemoRunning else { return }
         isDemoRunning = true
@@ -213,14 +213,16 @@ final class TaskViewModel: ObservableObject {
             saveDraft()
             demoStepIndex = 3
         case 3:
-            // 点击周条上的明天：显示该天任务（空）
-            if let tomorrow = calendar.date(byAdding: .day, value: 1, to: selectedDate) {
-                select(date: tomorrow)
+            // 周条向左滑到上一周：ScrollView 滚到第 1 页，选中日期随之变成上周的星期四
+            withAnimation(.easeInOut(duration: 0.6)) {
+                currentWeekIndex = 1
             }
             demoStepIndex = 4
         case 4:
-            // 回到今天并点击第一条任务：进入修改界面（内容回填）
-            select(date: Date())
+            // 滑回本周，并点击第一条任务：进入修改界面（内容回填）
+            withAnimation(.easeInOut(duration: 0.6)) {
+                currentWeekIndex = 2
+            }
             if let target = tasks.first(where: { $0.title == "Standup" }) ?? tasks.first {
                 openEditEditor(for: target)
             }
@@ -236,25 +238,8 @@ final class TaskViewModel: ObservableObject {
             saveDraft()
             demoStepIndex = 7
         default:
-            // 还原演示数据，回到初始主界面，开始下一轮
-            resetDemoData()
-            demoStepIndex = 0
+            // 停在保存后的列表，保持数据不动，供后续“重启 App”截图验证持久化
+            break
         }
-    }
-
-    private func resetDemoData() {
-        if let index = tasks.firstIndex(where: { $0.title == "Design Review" }) {
-            tasks.remove(at: index)
-        }
-        if let index = tasks.firstIndex(where: { $0.title == "Standup Sync" || $0.title == "Standup" }) {
-            tasks[index].title = "Standup"
-            tasks[index].caption = "Every day meeting"
-            tasks[index].level = .yellow
-        }
-        persistTasks()
-        selectedDate = calendar.startOfDay(for: Date())
-        currentWeekIndex = 2
-        isEditorPresented = false
-        editingTask = nil
     }
 }

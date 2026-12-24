@@ -2,56 +2,77 @@ import SwiftUI
 
 ///姓名: 卓永  学号: 2315302858
 
-/// 主界面（View 层）：只负责把 ViewModel 给出的状态画出来，并把用户手势交给 ViewModel。
+/// 主界面（View 层）：用横向 ScrollView 左右滑动切换多张电影票；
+/// 每页是一叠牌，滚动时按这一页偏离屏幕中心的距离绕 Y 轴倾斜，形成扑克牌式的翻页动画。
 struct ContentView: View {
     @StateObject private var viewModel = TicketViewModel()
 
     var body: some View {
         GeometryReader { proxy in
-            let pageWidth = proxy.size.width
+            let pageWidth = max(proxy.size.width, 1)
+            let pageHeight = proxy.size.height
             let cardWidth = min(pageWidth - 72, 350)
 
-            ZStack {
-                ForEach(0..<viewModel.tickets.count, id: \.self) { index in
-                    let transform = viewModel.transform(for: index, pageWidth: pageWidth)
-                    TicketCardView(ticket: viewModel.tickets[index], width: cardWidth)
-                        .scaleEffect(transform.scale)
-                        .rotation3DEffect(
-                            .degrees(transform.rotationY),
-                            axis: (x: 0, y: 1, z: 0),
-                            anchor: .center,
-                            perspective: 0.6
+            ScrollView(.horizontal, showsIndicators: false) {
+                LazyHStack(spacing: 0) {
+                    ForEach(0..<viewModel.tickets.count, id: \.self) { pageIndex in
+                        TicketDeckPage(
+                            viewModel: viewModel,
+                            pageIndex: pageIndex,
+                            cardWidth: cardWidth,
+                            pageWidth: pageWidth
                         )
-                        .offset(x: transform.offsetX)
-                        .opacity(transform.opacity)
-                        .zIndex(transform.zIndex)
+                        .frame(width: pageWidth, height: pageHeight)
+                        .id(pageIndex)
+                    }
                 }
+                .scrollTargetLayout()
             }
-            .frame(width: pageWidth, height: proxy.size.height)
+            .scrollTargetBehavior(.paging)
+            .scrollPosition(id: $viewModel.currentIndex)
+            .frame(width: pageWidth, height: pageHeight)
             .background(
                 Color(red: 0.96, green: 0.96, blue: 0.97)
                     .ignoresSafeArea()
             )
-            .onAppear {
-                viewModel.updatePageWidth(pageWidth)
-            }
-            .contentShape(Rectangle())
-            .gesture(
-                DragGesture(minimumDistance: 6)
-                    .onChanged { value in
-                        viewModel.dragChanged(translation: value.translation.width)
-                    }
-                    .onEnded { value in
-                        viewModel.dragEnded(
-                            translation: value.translation.width,
-                            predictedTranslation: value.predictedEndTranslation.width,
-                            pageWidth: pageWidth
-                        )
-                    }
-            )
         }
         .task {
             viewModel.startAutoDemoIfNeeded()
+        }
+    }
+}
+
+/// 某一页的牌堆：最前面是当前页这张票，后面依次叠着它后面的票。
+/// 整页的 3D 倾斜角度由它在 ScrollView 中相对屏幕中心的位置决定（扑克牌翻页效果）。
+private struct TicketDeckPage: View {
+    @ObservedObject var viewModel: TicketViewModel
+    let pageIndex: Int
+    let cardWidth: CGFloat
+    let pageWidth: CGFloat
+
+    var body: some View {
+        GeometryReader { pageProxy in
+            let minX = pageProxy.frame(in: .global).minX
+            let progress = Double(minX / pageWidth)
+
+            ZStack {
+                ForEach(pageIndex..<viewModel.tickets.count, id: \.self) { cardIndex in
+                    let depth = cardIndex - pageIndex
+                    TicketCardView(ticket: viewModel.tickets[cardIndex], width: cardWidth)
+                        .scaleEffect(viewModel.deckScale(forDepth: depth))
+                        .offset(x: viewModel.deckOffsetX(forDepth: depth))
+                        .opacity(viewModel.deckOpacity(forDepth: depth))
+                        .zIndex(viewModel.deckZIndex(forDepth: depth))
+                }
+            }
+            .frame(width: pageWidth, height: pageProxy.size.height)
+            .rotation3DEffect(
+                .degrees(viewModel.tiltAngle(forScrollProgress: progress)),
+                axis: (x: 0, y: 1, z: 0),
+                anchor: .center,
+                perspective: 0.55
+            )
+            .scaleEffect(viewModel.pageScale(forScrollProgress: progress))
         }
     }
 }

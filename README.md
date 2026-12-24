@@ -8,4 +8,4 @@
 
 ## GitHub Actions
 
-推送到 `main` 分支或创建 Pull Request 后，`.github/workflows/build.yml` 会在 `macos-latest` runner 上执行无签名模拟器构建，启动 App 并将运行截图上传为 `ios-preview` Artifact。工作流完成后，在 Actions 运行详情页底部的 Artifacts 区域下载预览图。
+推送到 `main` 分支或创建 Pull Request 后，`.github/workflows/build.yml` 会在 `macos-15-intel` runner 上执行无签名模拟器构建，启动 App，截图并录制自动演示视频，全部上传为 `ios-preview` Artifact。工作流完成后，在 Actions 运行详情页底部的 Artifacts 区域下载预览资源。

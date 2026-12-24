@@ -1,0 +1,225 @@
+import SwiftUI
+import Combine
+
+/// ViewModel：持有任务列表、当前选中的日期 / 周页、添加或编辑时的草稿，
+/// 负责把任务保存到 UserDefaults（JSON 编码），重启 App 后还能读回来。
+final class TaskViewModel: ObservableObject {
+    @Published private(set) var tasks: [TaskItem] = []
+    @Published var selectedDate: Date
+    @Published var currentWeekIndex: Int? = 2
+    @Published var isEditorPresented: Bool = false
+    @Published private(set) var editingTask: TaskItem?
+    @Published var draftTitle: String = ""
+    @Published var draftCaption: String = ""
+    @Published var draftDueDate: Date = Date()
+    @Published var draftLevel: TaskLevel = .yellow
+
+    let weekPageCount = 5
+    let weekdaySymbols = ["Sat", "Sun", "Mon", "Tue", "Wed", "Thu", "Fri"]
+
+    private let calendar = Calendar.current
+    private let storageKey = "task_items_v1"
+    private let baseWeekStart: Date
+    private var isDemoRunning = false
+
+    init() {
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: Date())
+        selectedDate = today
+        baseWeekStart = Self.startOfWeek(containing: today, calendar: calendar)
+        if let saved = Self.loadTasks(key: "task_items_v1") {
+            tasks = saved
+        } else {
+            tasks = TaskItem.sampleTasks()
+            persistTasks()
+        }
+    }
+
+    // MARK: - 列表数据
+
+    /// 选中日期当天的任务，按截止时间从早到晚排列。
+    var tasksForSelectedDate: [TaskItem] {
+        tasks
+            .filter { calendar.isDate($0.dueDate, inSameDayAs: selectedDate) }
+            .sorted { $0.dueDate < $1.dueDate }
+    }
+
+    func timeText(for date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "h:mm a"
+        return formatter.string(from: date)
+    }
+
+    /// 剩余时间：根据当前时间与截止时间计算。
+    func remainingText(for date: Date) -> String {
+        let interval = date.timeIntervalSinceNow
+        if interval <= 0 { return "Overdue" }
+        let totalMinutes = Int(interval / 60)
+        if totalMinutes < 60 { return "in \(max(totalMinutes, 1)) min" }
+        let hours = totalMinutes / 60
+        if hours < 24 {
+            let minutes = totalMinutes % 60
+            return minutes == 0 ? "in \(hours) h" : "in \(hours) h \(minutes) m"
+        }
+        let days = hours / 24
+        return "in \(days) d \(hours % 24) h"
+    }
+
+    // MARK: - 周条（以周为单位，每页 7 天，周六开头）
+
+    private static func startOfWeek(containing date: Date, calendar: Calendar) -> Date {
+        let day = calendar.startOfDay(for: date)
+        let weekday = calendar.component(.weekday, from: day) // 1 = Sun ... 7 = Sat
+        let daysSinceSaturday = weekday % 7
+        return calendar.date(byAdding: .day, value: -daysSinceSaturday, to: day) ?? day
+    }
+
+    func weekDays(forPage page: Int) -> [Date] {
+        let start = calendar.date(byAdding: .day, value: (page - 2) * 7, to: baseWeekStart) ?? baseWeekStart
+        return (0..<7).compactMap { calendar.date(byAdding: .day, value: $0, to: start) }
+    }
+
+    func select(date: Date) {
+        selectedDate = calendar.startOfDay(for: date)
+    }
+
+    /// 周条左右滑动停在新的页时调用：保持“星期几”不变，把选中日期挪到新的一周。
+    func weekPageChanged(to newValue: Int?) {
+        guard let newValue, newValue >= 0, newValue < weekPageCount else { return }
+        guard let weekStart = weekDays(forPage: newValue).first else { return }
+        let weekday = calendar.component(.weekday, from: selectedDate)
+        let offset = weekday % 7
+        if let newDate = calendar.date(byAdding: .day, value: offset, to: weekStart) {
+            selectedDate = newDate
+        }
+    }
+
+    // MARK: - 添加 / 编辑任务
+
+    func openAddEditor() {
+        editingTask = nil
+        draftTitle = ""
+        draftCaption = ""
+        draftDueDate = defaultDueDate()
+        draftLevel = .yellow
+        isEditorPresented = true
+    }
+
+    func openEditEditor(for task: TaskItem) {
+        editingTask = task
+        draftTitle = task.title
+        draftCaption = task.caption
+        draftDueDate = task.dueDate
+        draftLevel = task.level
+        isEditorPresented = true
+    }
+
+    func closeEditor() {
+        isEditorPresented = false
+        editingTask = nil
+    }
+
+    /// 创建（或保存修改）：写入列表、持久化，并定位到该任务所在日期。
+    func saveDraft() {
+        let trimmedTitle = draftTitle.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmedTitle.isEmpty else { return }
+        let trimmedCaption = draftCaption.trimmingCharacters(in: .whitespacesAndNewlines)
+
+        if let editingTask, let index = tasks.firstIndex(where: { $0.id == editingTask.id }) {
+            tasks[index].title = trimmedTitle
+            tasks[index].caption = trimmedCaption
+            tasks[index].dueDate = draftDueDate
+            tasks[index].level = draftLevel
+        } else {
+            tasks.append(TaskItem(title: trimmedTitle, caption: trimmedCaption, dueDate: draftDueDate, level: draftLevel))
+        }
+        persistTasks()
+        focus(on: draftDueDate)
+        isEditorPresented = false
+        self.editingTask = nil
+    }
+
+    private func defaultDueDate() -> Date {
+        if calendar.isDate(selectedDate, inSameDayAs: Date()) {
+            return Date().addingTimeInterval(2 * 3600)
+        }
+        return calendar.date(bySettingHour: 12, minute: 0, second: 0, of: selectedDate) ?? selectedDate
+    }
+
+    /// 保存后把界面定位到该任务所在日期与其所在的周页。
+    private func focus(on date: Date) {
+        let day = calendar.startOfDay(for: date)
+        selectedDate = day
+        let weekStart = Self.startOfWeek(containing: day, calendar: calendar)
+        let days = calendar.dateComponents([.day], from: baseWeekStart, to: weekStart).day ?? 0
+        let page = 2 + days / 7
+        if page >= 0 && page < weekPageCount {
+            currentWeekIndex = page
+        }
+    }
+
+    // MARK: - 持久化（UserDefaults + JSON）
+
+    private func persistTasks() {
+        if let data = try? JSONEncoder().encode(tasks) {
+            UserDefaults.standard.set(data, forKey: storageKey)
+        }
+    }
+
+    private static func loadTasks(key: String) -> [TaskItem]? {
+        guard let data = UserDefaults.standard.data(forKey: key) else { return nil }
+        return try? JSONDecoder().decode([TaskItem].self, from: data)
+    }
+
+    // MARK: - 自动演示（仅 CI 截图用）
+
+    /// 仅在 CI 截图时通过环境变量 AUTO_DEMO=1 开启，正常使用不受影响。
+    /// 依次演示：主界面 → 点 + 进入添加页 → 填写 → 创建返回列表 → 切换日期 → 进入编辑页 → 修改保存。
+    func startAutoDemoIfNeeded() {
+        guard ProcessInfo.processInfo.environment["AUTO_DEMO"] == "1", !isDemoRunning else { return }
+        isDemoRunning = true
+        run(after: 3.2) { $0.demoOpenAdd() }
+    }
+
+    private func run(after delay: TimeInterval, _ action: @escaping (TaskViewModel) -> Void) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+            guard let self, self.isDemoRunning else { return }
+            action(self)
+        }
+    }
+
+    private func demoOpenAdd() {
+        openAddEditor()
+        run(after: 1.9) { vm in
+            vm.draftTitle = "Design Review"
+            vm.draftCaption = "Prepare UI review for new release"
+            vm.draftLevel = .blue
+            vm.draftDueDate = vm.calendar.date(bySettingHour: 18, minute: 30, second: 0, of: Date()) ?? Date()
+            vm.run(after: 2.6) { vm in
+                vm.saveDraft()
+                vm.run(after: 2.2) { vm in
+                    if let tomorrow = vm.calendar.date(byAdding: .day, value: 1, to: vm.selectedDate) {
+                        vm.select(date: tomorrow)
+                    }
+                    vm.run(after: 1.8) { vm in
+                        vm.select(date: Date())
+                        vm.run(after: 1.2) { vm in
+                            let target = vm.tasks.first(where: { $0.title == "Standup" }) ?? vm.tasks.first
+                            guard let target else { return }
+                            vm.openEditEditor(for: target)
+                            vm.run(after: 1.6) { vm in
+                                vm.draftTitle = "Standup Sync"
+                                vm.draftCaption = "Daily standup · updated"
+                                vm.draftLevel = .indigo
+                                vm.run(after: 2.4) { vm in
+                                    vm.saveDraft()
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

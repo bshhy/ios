@@ -21,6 +21,8 @@ final class TaskViewModel: ObservableObject {
     private let storageKey = "task_items_v1"
     private let baseWeekStart: Date
     private var isDemoRunning = false
+    private var demoStepIndex = 0
+    private let demoStepDuration: TimeInterval = 15
 
     init() {
         let calendar = Calendar.current
@@ -175,51 +177,84 @@ final class TaskViewModel: ObservableObject {
     // MARK: - 自动演示（仅 CI 截图用）
 
     /// 仅在 CI 截图时通过环境变量 AUTO_DEMO=1 开启，正常使用不受影响。
-    /// 依次演示：主界面 → 点 + 进入添加页 → 填写 → 创建返回列表 → 切换日期 → 进入编辑页 → 修改保存。
+    /// 每 15 秒切换一个状态并循环（模拟器截图较慢，每个状态都要停留足够久）：
+    /// 0 主界面 → 1 空添加页 → 2 填好的添加页 → 3 创建后列表 → 4 切到明天(空列表)
+    /// → 5 点任务进入编辑页 → 6 修改后的编辑页 → 7 保存后的列表 → 回到 0。
     func startAutoDemoIfNeeded() {
         guard ProcessInfo.processInfo.environment["AUTO_DEMO"] == "1", !isDemoRunning else { return }
         isDemoRunning = true
-        run(after: 3.2) { $0.demoOpenAdd() }
+        demoStepIndex = 0
+        scheduleNextDemoStep()
     }
 
-    private func run(after delay: TimeInterval, _ action: @escaping (TaskViewModel) -> Void) {
-        DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+    private func scheduleNextDemoStep() {
+        DispatchQueue.main.asyncAfter(deadline: .now() + demoStepDuration) { [weak self] in
             guard let self, self.isDemoRunning else { return }
-            action(self)
+            self.advanceDemoStep()
+            self.scheduleNextDemoStep()
         }
     }
 
-    private func demoOpenAdd() {
-        openAddEditor()
-        run(after: 1.9) { vm in
-            vm.draftTitle = "Design Review"
-            vm.draftCaption = "Prepare UI review for new release"
-            vm.draftLevel = .blue
-            vm.draftDueDate = vm.calendar.date(bySettingHour: 18, minute: 30, second: 0, of: Date()) ?? Date()
-            vm.run(after: 2.6) { vm in
-                vm.saveDraft()
-                vm.run(after: 2.2) { vm in
-                    if let tomorrow = vm.calendar.date(byAdding: .day, value: 1, to: vm.selectedDate) {
-                        vm.select(date: tomorrow)
-                    }
-                    vm.run(after: 1.8) { vm in
-                        vm.select(date: Date())
-                        vm.run(after: 1.2) { vm in
-                            let target = vm.tasks.first(where: { $0.title == "Standup" }) ?? vm.tasks.first
-                            guard let target else { return }
-                            vm.openEditEditor(for: target)
-                            vm.run(after: 1.6) { vm in
-                                vm.draftTitle = "Standup Sync"
-                                vm.draftCaption = "Daily standup · updated"
-                                vm.draftLevel = .indigo
-                                vm.run(after: 2.4) { vm in
-                                    vm.saveDraft()
-                                }
-                            }
-                        }
-                    }
-                }
+    private func advanceDemoStep() {
+        switch demoStepIndex {
+        case 0:
+            // 主界面（初始 4 个示例任务）→ 打开空的添加任务页
+            openAddEditor()
+            demoStepIndex = 1
+        case 1:
+            // 填写标题、内容，选择颜色和截止时间
+            draftTitle = "Design Review"
+            draftCaption = "Prepare UI review for new release"
+            draftLevel = .blue
+            draftDueDate = calendar.date(bySettingHour: 18, minute: 30, second: 0, of: Date()) ?? Date()
+            demoStepIndex = 2
+        case 2:
+            // 点击 Create Task：保存并返回列表
+            saveDraft()
+            demoStepIndex = 3
+        case 3:
+            // 点击周条上的明天：显示该天任务（空）
+            if let tomorrow = calendar.date(byAdding: .day, value: 1, to: selectedDate) {
+                select(date: tomorrow)
             }
+            demoStepIndex = 4
+        case 4:
+            // 回到今天并点击第一条任务：进入修改界面（内容回填）
+            select(date: Date())
+            if let target = tasks.first(where: { $0.title == "Standup" }) ?? tasks.first {
+                openEditEditor(for: target)
+            }
+            demoStepIndex = 5
+        case 5:
+            // 在修改界面里改动任务
+            draftTitle = "Standup Sync"
+            draftCaption = "Daily standup · updated"
+            draftLevel = .indigo
+            demoStepIndex = 6
+        case 6:
+            // 点击 Save Changes：保存并返回列表
+            saveDraft()
+            demoStepIndex = 7
+        default:
+            // 还原演示数据，回到初始主界面，开始下一轮
+            resetDemoData()
+            demoStepIndex = 0
         }
+    }
+
+    private func resetDemoData() {
+        if let index = tasks.firstIndex(where: { $0.title == "Design Review" }) {
+            tasks.remove(at: index)
+        }
+        if let index = tasks.firstIndex(where: { $0.title == "Standup Sync" || $0.title == "Standup" }) {
+            tasks[index].title = "Standup"
+            tasks[index].caption = "Every day meeting"
+            tasks[index].level = .yellow
+        }
+        persistTasks()
+        selectedDate = calendar.startOfDay(for: Date())
+        currentWeekIndex = 2
+        isEditorPresented = false
+        editingTask = nil
     }
 }

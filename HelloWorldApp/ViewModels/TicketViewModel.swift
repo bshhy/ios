@@ -92,14 +92,14 @@ final class TicketViewModel: ObservableObject {
     // MARK: - 自动演示
 
     /// 仅在 CI 截图时通过环境变量 AUTO_DEMO=1 开启，正常使用不受影响。
-    /// 每隔 2.4 秒自动翻到下一张，方便录屏和截取翻页过程。
+    /// 每隔 3.2 秒自动翻到下一张，动画放慢到 1.6 秒，方便截图捕捉翻页过程。
     func startAutoDemoIfNeeded() {
         guard ProcessInfo.processInfo.environment["AUTO_DEMO"] == "1", demoTimer == nil else { return }
-        demoTimer = Timer.scheduledTimer(withTimeInterval: 2.4, repeats: true) { [weak self] _ in
+        demoTimer = Timer.scheduledTimer(withTimeInterval: 3.2, repeats: true) { [weak self] _ in
             DispatchQueue.main.async {
                 guard let self else { return }
                 if self.canGoNext {
-                    withAnimation(.spring(response: 0.5, dampingFraction: 0.8)) {
+                    withAnimation(.easeInOut(duration: 1.6)) {
                         self.currentIndex += 1
                         self.dragTranslation = 0
                     }

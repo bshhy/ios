@@ -32,6 +32,9 @@ struct ContentView: View {
                 Color(red: 0.96, green: 0.96, blue: 0.97)
                     .ignoresSafeArea()
             )
+            .onAppear {
+                viewModel.updatePageWidth(pageWidth)
+            }
             .contentShape(Rectangle())
             .gesture(
                 DragGesture(minimumDistance: 6)
@@ -46,9 +49,6 @@ struct ContentView: View {
                         )
                     }
             )
-        }
-        .onAppear {
-            viewModel.updatePageWidth(pageWidth)
         }
         .task {
             viewModel.startAutoDemoIfNeeded()

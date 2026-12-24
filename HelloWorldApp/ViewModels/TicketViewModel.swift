@@ -102,7 +102,10 @@ final class TicketViewModel: ObservableObject {
     func startAutoDemoIfNeeded() {
         guard ProcessInfo.processInfo.environment["AUTO_DEMO"] == "1", !isDemoRunning else { return }
         isDemoRunning = true
-        runDemoSwipe()
+        // 稍等一下，确保界面已经把真实屏宽告诉 ViewModel
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in
+            self?.runDemoSwipe()
+        }
     }
 
     private func runDemoSwipe() {

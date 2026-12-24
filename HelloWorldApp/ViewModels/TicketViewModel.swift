@@ -17,7 +17,8 @@ final class TicketViewModel: ObservableObject {
     @Published private(set) var currentIndex: Int = 0
     @Published private(set) var dragTranslation: CGFloat = 0
 
-    private var demoTimer: Timer?
+    private var demoPageWidth: CGFloat = 393
+    private var isDemoRunning = false
     private let maxRotation: Double = 30      // 拖拽时最大旋转角度
     private let deckSpacing: CGFloat = 36     // 后面的牌每张向右错开的距离
 
@@ -91,26 +92,41 @@ final class TicketViewModel: ObservableObject {
 
     // MARK: - 自动演示
 
-    /// 仅在 CI 截图时通过环境变量 AUTO_DEMO=1 开启，正常使用不受影响。
-    /// 每隔 3.2 秒自动翻到下一张，动画放慢到 1.6 秒，方便截图捕捉翻页过程。
-    func startAutoDemoIfNeeded() {
-        guard ProcessInfo.processInfo.environment["AUTO_DEMO"] == "1", demoTimer == nil else { return }
-        demoTimer = Timer.scheduledTimer(withTimeInterval: 3.2, repeats: true) { [weak self] _ in
-            DispatchQueue.main.async {
-                guard let self else { return }
-                if self.canGoNext {
-                    withAnimation(.easeInOut(duration: 1.6)) {
-                        self.currentIndex += 1
-                        self.dragTranslation = 0
-                    }
-                } else {
-                    self.currentIndex = 0
-                }
-            }
-        }
+    func updatePageWidth(_ width: CGFloat) {
+        guard width > 0 else { return }
+        demoPageWidth = width
     }
 
-    deinit {
-        demoTimer?.invalidate()
+    /// 仅在 CI 截图时通过环境变量 AUTO_DEMO=1 开启，正常使用不受影响。
+    /// 自动模拟"按住 → 向左拖 → 松手翻页"的完整滑动手势，每轮约 4.5 秒。
+    func startAutoDemoIfNeeded() {
+        guard ProcessInfo.processInfo.environment["AUTO_DEMO"] == "1", !isDemoRunning else { return }
+        isDemoRunning = true
+        runDemoSwipe()
+    }
+
+    private func runDemoSwipe() {
+        guard isDemoRunning else { return }
+        // 按住并往左拖到 0.55 个屏宽，此时卡片倾斜
+        withAnimation(.easeInOut(duration: 0.9)) {
+            dragTranslation = -demoPageWidth * 0.55
+        }
+        // 停留 1.7 秒，方便截图拍到扑克牌倾斜的瞬间
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.6) { [weak self] in
+            guard let self, self.isDemoRunning else { return }
+            // 松手：翻到下一张；已经是最后一张就回到第一张
+            if self.canGoNext {
+                withAnimation(.spring(response: 0.45, dampingFraction: 0.82)) {
+                    self.currentIndex += 1
+                    self.dragTranslation = 0
+                }
+            } else {
+                self.currentIndex = 0
+                self.dragTranslation = 0
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
+                self?.runDemoSwipe()
+            }
+        }
     }
 }

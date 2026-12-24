@@ -47,6 +47,9 @@ struct ContentView: View {
                     }
             )
         }
+        .onAppear {
+            viewModel.updatePageWidth(pageWidth)
+        }
         .task {
             viewModel.startAutoDemoIfNeeded()
         }
